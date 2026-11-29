@@ -1,9 +1,9 @@
 // editor-transacao.js
 // Modal de edição de um lançamento já salvo — usado tanto no Extrato quanto
 // na tela de Lançar (lista de últimos lançamentos).
-import { ligarCampoDataInteligente, normalizarDataDigitada, brParaISO, isoParaBR } from "./utils.js";
+import { ligarCampoDataInteligente, normalizarDataDigitada, brParaISO, isoParaBR, formatarReais } from "./utils.js";
 import { criarComboboxTexto } from "./combobox.js";
-import { mostrarToast, ligarFechamentoPorFundo, criarElemento } from "./ui.js";
+import { mostrarToast, ligarFechamentoPorFundo, criarElemento, confirmarAcao, icone } from "./ui.js";
 import { normalizarNomeBanco } from "./dados-comuns.js";
 
 // Retorna uma Promise: resolve com os dados editados, ou null se cancelado.
@@ -19,6 +19,13 @@ import { normalizarNomeBanco } from "./dados-comuns.js";
 // onde o dinheiro saiu (pro saldo do Extrato/Dashboard bater), e esse campo
 // diz onde ele de fato está investido (ex: saiu do BRADESCO, está no
 // MERCADO BITCOIN).
+//
+// `aoCopiar(dados)`: se passado, aparece o botão "Copiar" à esquerda. Ele cria
+// um lançamento NOVO com o que está no formulário (o original fica como
+// estava). Antes, compara o formulário com o que ele tinha ao abrir: sem
+// mudança, pergunta se quer mesmo duplicar; com mudança, lista o que mudou.
+// `aoCopiar` deve gravar e devolver true (fecha o modal) ou false (falhou,
+// o modal continua aberto para tentar de novo).
 export function abrirEditorTransacao(transacao, {
   bancosSugeridos = [],
   classificacoesSugeridas = [],
@@ -27,7 +34,8 @@ export function abrirEditorTransacao(transacao, {
   aplicadosSugeridos = [],
   titulo = "Editar lançamento",
   textoSalvar = "Salvar alterações",
-  contextoInvestimento = false
+  contextoInvestimento = false,
+  aoCopiar = null
 } = {}) {
   return new Promise((resolve) => {
     const fundo = document.createElement("div");
@@ -68,6 +76,10 @@ export function abrirEditorTransacao(transacao, {
           ]
         ),
         criarElemento("div", { classe: "modal-acoes", style: "margin-top: var(--e-6);" },
+          aoCopiar ? criarElemento("button", {
+            type: "button", id: "editor-copiar", classe: "botao botao-secundario", style: "margin-right: auto;",
+            title: "Criar um lançamento novo com estes dados"
+          }, icone("copiar"), " Copiar") : null,
           criarElemento("button", { type: "button", id: "editor-cancelar", classe: "botao botao-secundario", texto: "Cancelar" }),
           criarElemento("button", { type: "submit", classe: "botao botao-primario", texto: textoSalvar })
         )
@@ -117,42 +129,94 @@ export function abrirEditorTransacao(transacao, {
     caixa.querySelector("#editor-cancelar").addEventListener("click", () => finalizar(null));
     ligarFechamentoPorFundo(fundo, () => finalizar(null));
 
-    caixa.querySelector("#form-editor-transacao").addEventListener("submit", (evento) => {
-      evento.preventDefault();
-
-      const valor = parseFloat(campoValor.value);
+    // Lê o formulário já normalizado (maiúsculas, data ISO), sem validar.
+    function lerCampos() {
       const dataNormalizada = normalizarDataDigitada(campoData.value);
-      const dataISO = dataNormalizada ? brParaISO(dataNormalizada) : null;
-      const descricao = campoDescricao.value.trim().toUpperCase();
-      const saida = campoSaida.value.trim().toUpperCase();
-      const banco = normalizarNomeBanco(campoBanco.value.trim().toUpperCase());
-      const tipo = campoTipo.value;
-      const tipo_mov = campoTipoMov ? campoTipoMov.value : "EXTERNO";
-      const classificacao_saida = campoClassificacao ? campoClassificacao.value.trim().toUpperCase() : "INVESTIMENTO";
-      const investimento = campoInvestimento ? campoInvestimento.value.trim().toUpperCase() : "";
-      const dono_carteira = campoDono ? campoDono.value.trim().toUpperCase() : "";
-      const banco_investimento = campoAplicado ? normalizarNomeBanco(campoAplicado.value.trim().toUpperCase()) : "";
+      const dados = {
+        valor: parseFloat(campoValor.value),
+        data: dataNormalizada ? brParaISO(dataNormalizada) : null,
+        descricao: campoDescricao.value.trim().toUpperCase(),
+        saida: campoSaida.value.trim().toUpperCase(),
+        banco: normalizarNomeBanco(campoBanco.value.trim().toUpperCase()),
+        tipo: campoTipo.value,
+        tipo_mov: campoTipoMov ? campoTipoMov.value : "EXTERNO",
+        classificacao_saida: campoClassificacao ? campoClassificacao.value.trim().toUpperCase() : "INVESTIMENTO"
+      };
+      if (campoInvestimento) dados.investimento = campoInvestimento.value.trim().toUpperCase();
+      if (campoDono) dados.dono_carteira = campoDono.value.trim().toUpperCase();
+      if (campoAplicado) dados.banco_investimento = normalizarNomeBanco(campoAplicado.value.trim().toUpperCase());
+      return dados;
+    }
 
-      if (!valor || valor <= 0 || !descricao || !banco || (campoClassificacao && !classificacao_saida)) {
+    // Mostra o erro e devolve false se faltar algo obrigatório.
+    function validar(dados) {
+      if (!dados.valor || dados.valor <= 0 || !dados.descricao || !dados.banco || (campoClassificacao && !dados.classificacao_saida)
+        || (contextoInvestimento && (!dados.investimento || !dados.dono_carteira))) {
         mostrarToast("Preencha todos os campos obrigatórios.", "erro");
-        return;
+        return false;
       }
-      if (contextoInvestimento && (!investimento || !dono_carteira)) {
-        mostrarToast("Preencha todos os campos obrigatórios.", "erro");
-        return;
-      }
-      if (!dataISO) {
+      if (!dados.data) {
         campoData.classList.add("campo-invalido");
         mostrarToast("Data inválida. Use dd/mm/aaaa.", "erro");
-        return;
+        return false;
       }
+      return true;
+    }
 
-      const dadosEditados = { valor, data: dataISO, descricao, saida, banco, tipo, tipo_mov, classificacao_saida };
-      if (campoInvestimento) dadosEditados.investimento = investimento;
-      if (campoDono) dadosEditados.dono_carteira = dono_carteira;
-      if (campoAplicado) dadosEditados.banco_investimento = banco_investimento;
+    // "Antes": o formulário como abriu, para o botão Copiar saber o que mudou.
+    const dadosIniciais = lerCampos();
 
+    caixa.querySelector("#form-editor-transacao").addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      const dadosEditados = lerCampos();
+      if (!validar(dadosEditados)) return;
       finalizar(dadosEditados);
+    });
+
+    const botaoCopiar = caixa.querySelector("#editor-copiar");
+    if (botaoCopiar) botaoCopiar.addEventListener("click", async () => {
+      const dados = lerCampos();
+      if (!validar(dados)) return;
+
+      const textoOpcao = (select, valor) => [...(select?.options ?? [])].find((o) => o.value === valor)?.textContent ?? valor;
+      const mostrar = (texto) => texto || "(vazio)";
+      const campos = [
+        ["valor", "Valor", (v) => (Number.isFinite(v) ? formatarReais(v) : "(vazio)")],
+        ["data", "Data", (v) => (v ? isoParaBR(v) : "(vazio)")],
+        ["descricao", "Descrição", mostrar],
+        ["saida", "Detalhe", mostrar],
+        ["banco", "Banco", mostrar],
+        ["banco_investimento", "Onde está aplicado", mostrar],
+        ["investimento", "Investimento", mostrar],
+        ["dono_carteira", "Dono da carteira", mostrar],
+        ["tipo", "Tipo", (v) => textoOpcao(campoTipo, v)],
+        ["tipo_mov", "Movimentação", (v) => textoOpcao(campoTipoMov, v)],
+        ["classificacao_saida", "Classificação", mostrar]
+      ];
+      const mudancas = campos
+        .filter(([chave]) => chave in dados && dados[chave] !== dadosIniciais[chave])
+        .map(([chave, rotulo, formatar]) => `• ${rotulo}: ${formatar(dadosIniciais[chave])} → ${formatar(dados[chave])}`);
+
+      const confirmou = await confirmarAcao(mudancas.length === 0
+        ? {
+          titulo: "Duplicar lançamento?",
+          mensagem: `Nada foi alterado: vai ficar um lançamento igual a este (${formatarReais(dados.valor)} em ${isoParaBR(dados.data)}). Deseja mesmo criar uma duplicata?`,
+          textoConfirmar: "Criar duplicata"
+        }
+        : {
+          titulo: "Salvar como novo lançamento?",
+          mensagem: `${mudancas.length === 1 ? "Este item mudou" : "Estes itens mudaram"} em relação ao original:\n${mudancas.join("\n")}\n\nO original continua como está. Deseja salvar esta nova movimentação?`,
+          textoConfirmar: "Salvar novo",
+          classeConfirmar: "botao-primario"
+        });
+      if (!confirmou) return;
+
+      botaoCopiar.disabled = true;
+      try {
+        if (await aoCopiar(dados)) finalizar(null);
+      } finally {
+        botaoCopiar.disabled = false;
+      }
     });
   });
 }

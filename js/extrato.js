@@ -207,7 +207,7 @@ function listasDeSugestao() {
 }
 
 async function editarTransacao(transacao) {
-    const dadosEditados = await abrirEditorTransacao(transacao, listasDeSugestao());
+    const dadosEditados = await abrirEditorTransacao(transacao, { ...listasDeSugestao(), aoCopiar: gravarCopia });
     if (!dadosEditados) return;
 
     try {
@@ -219,6 +219,23 @@ async function editarTransacao(transacao) {
     } catch (erro) {
         console.error("Erro ao atualizar:", erro);
         mostrarToast("Erro ao salvar as alterações. Tente novamente.", "erro");
+    }
+}
+
+// Botão "Copiar" do editor: cria um lançamento novo com os dados do formulário
+// (a confirmação de duplicata/mudanças já foi feita pelo editor).
+async function gravarCopia(dados) {
+    try {
+        const id = await criarTransacao(usuario, dados);
+        todasTransacoes = [...todasTransacoes, { id, userId: usuario.uid, ...dados, criadoEmMs: Date.now() }];
+        atualizarOpcoesClassificacao();
+        aplicarFiltros();
+        mostrarToast("Cópia criada!", "sucesso");
+        return true;
+    } catch (erro) {
+        console.error("Erro ao copiar lançamento:", erro);
+        mostrarToast("Erro ao criar a cópia. Tente novamente.", "erro");
+        return false;
     }
 }
 

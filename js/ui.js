@@ -43,7 +43,9 @@ export function mostrarToast(mensagem, tipo = "sucesso") {
 
 // Abre um modal de confirmação e retorna uma Promise<boolean>
 // (true se o usuário confirmou, false se cancelou ou fechou o modal).
-export function confirmarAcao({ titulo, mensagem, textoConfirmar = "Excluir", textoCancelar = "Cancelar" }) {
+// `mensagem` pode ter quebras de linha (\n) — elas aparecem na tela.
+// `classeConfirmar` troca a cor do botão de confirmar (padrão: vermelho).
+export function confirmarAcao({ titulo, mensagem, textoConfirmar = "Excluir", textoCancelar = "Cancelar", classeConfirmar = "botao-perigo" }) {
   return new Promise((resolve) => {
     const fundo = document.createElement("div");
     fundo.className = "modal-fundo";
@@ -56,6 +58,7 @@ export function confirmarAcao({ titulo, mensagem, textoConfirmar = "Excluir", te
 
     const p = document.createElement("p");
     p.textContent = mensagem;
+    p.style.whiteSpace = "pre-line";
 
     const acoes = document.createElement("div");
     acoes.className = "modal-acoes";
@@ -65,7 +68,7 @@ export function confirmarAcao({ titulo, mensagem, textoConfirmar = "Excluir", te
     botaoCancelar.textContent = textoCancelar;
 
     const botaoConfirmar = document.createElement("button");
-    botaoConfirmar.className = "botao botao-perigo";
+    botaoConfirmar.className = `botao ${classeConfirmar}`;
     botaoConfirmar.textContent = textoConfirmar;
 
     acoes.appendChild(botaoCancelar);
