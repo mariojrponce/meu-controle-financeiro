@@ -30,7 +30,8 @@ function valorDoFim(texto) {
 
 // Lixo que o OCR lê das bordas da tabela: "|", "—", "-".
 function limparHistorico(partes) {
-  return partes.map((p) => p.t.replace(/[|]/g, "")).filter((t) => t && !/^[—–\-_.:;]+$/.test(t)).join(" ").replace(/\s+/g, " ").trim();
+  return partes.map((p) => p.t.replace(/[|]/g, "")).filter((t) => t && !/^[—–\-_.:;]+$/.test(t)).join(" ").replace(/\s+/g, " ").trim()
+    .replace(/^[—–_\-\s]+/, ""); // "—MCDONALDS": borda da tabela grudada no nome
 }
 
 export const leitorBradescoFaturaAbertaOcr = {
@@ -40,12 +41,14 @@ export const leitorBradescoFaturaAbertaOcr = {
 
   aceita(arquivo) {
     const t = arquivo.textoPlano;
-    return arquivo.tipo === "ocr" && /Situa\S*\s+do\s+Extrato\S*\s+Em\s+Aberto/i.test(t) && /(SALDO\s+ANTERIOR|Total\s+para)/i.test(t);
+    // "Em Aberto" durante o mês; depois do fechamento (e até o vencimento) o
+    // mesmo print passa a dizer "Fechado", com o mesmo layout.
+    return arquivo.tipo === "ocr" && /Situa\S*\s+do\s+Extrato\S*\s+(Em\s+Aberto|Fechad[oa])/i.test(t) && /(SALDO\s+ANTERIOR|Total\s+para)/i.test(t);
   },
 
   ler(arquivo) {
     const avisos = [];
-    const linhas = arquivo.paginas.flatMap((p) => p.linhas);
+    const linhas = arquivo.paginas.flatMap((p) => p.linhas.map((l) => ({ ...l, pagina: p.numero })));
     const textos = linhas.map(textoDaLinha);
 
     const emissao = textos.map((t) => t.match(/Data:?\s*(\d{2})\/(\d{2})\/(\d{4})/)).find(Boolean);
@@ -118,8 +121,25 @@ export const leitorBradescoFaturaAbertaOcr = {
         historico = grudada[1];
         parcela = `${grudada[2]}/${grudada[3]}`;
       }
-      itens.push({ dataCompra: isoDe(dia, mes, anoDe(mes)), historico, valor, parcela, pagamento: /PAGTO|PAGAMENTO/i.test(historico) });
+      itens.push({ dataCompra: isoDe(dia, mes, anoDe(mes)), historico, valor, parcela, pagamento: /PAGTO|PAGAMENTO/i.test(historico), pagina: linha.pagina });
     });
+
+    // O app fatia o print comprido em páginas com uma sobra: a última linha de
+    // uma página pode reaparecer (cortada) no topo da seguinte. Só descarta a
+    // repetição se o "Total para" confirmar (duas compras iguais no mesmo dia,
+    // uma em cada página, continuam valendo).
+    const repetidas = itens.filter((b, k) => {
+      const a = itens[k - 1];
+      return a && a.pagina !== b.pagina && a.dataCompra === b.dataCompra && a.valor === b.valor && compactar(a.historico) === compactar(b.historico);
+    });
+    if (repetidas.length) {
+      const semRepetidas = itens.filter((it) => !repetidas.includes(it));
+      const somaItens = (lista) => saldoAnterior + lista.reduce((s, it) => s + it.valor, 0);
+      if (total !== null && Math.abs(somaItens(semRepetidas) - total) < 0.005 && Math.abs(somaItens(itens) - total) >= 0.005) {
+        itens.splice(0, itens.length, ...semRepetidas);
+        repetidas.forEach((it) => avisos.push(`A linha "${it.historico}" (${it.dataCompra.split("-").reverse().join("/")}) aparece no fim de uma página e no começo da outra; contei uma vez só.`));
+      }
+    }
 
     naoEntendidas.forEach((t) => avisos.push(`Linha que o OCR não leu direito: "${t}"`));
 
@@ -156,6 +176,9 @@ export const leitorBradescoFaturaAbertaOcr = {
       conferencias.push({ rotulo: "Total da fatura", ok: false, texto: "não encontrado" });
     }
     if (naoEntendidas.length) conferencias.push({ rotulo: "Linhas lidas", ok: false, texto: `${naoEntendidas.length} linha(s) ilegível(is)` });
+    if (textos.some((t) => /Situa\S*\s+do\s+Extrato\S*\s+Fechad[oa]/i.test(t))) {
+      avisos.push("O print diz \"Fechado\": a fatura já fechou. Dá para importar por aqui, mas o PDF da fatura fechada (texto, sem OCR) é mais confiável.");
+    }
     avisos.push("Fatura ABERTA: lida por OCR (imagem). As compras entram no vencimento da próxima fatura e, quando ela fechar, a fatura fechada reconhece o que já foi lançado.");
 
     return {

@@ -278,7 +278,7 @@ const ESPERADO = [
   // (a fatura ABERTA é imagem: precisa do OCR do navegador, testada à parte)
   ["nubank", /01OUT2026.*\.csv$/, "nubank-csv", 26],
   ["nubank", /01NOV2026.*\.csv$/, "nubank-csv", 14],
-  ["pluxe", /\.pdf$/, "pluxee-pdf", 20],
+  ["pluxe", /11-14\.pdf$/, "pluxee-pdf", 20],
   ["santander", /9565\.pdf$/, "santander-pdf", 4],
   ["santander", /3108\.pdf$/, "santander-comprovante-pdf", 1]
 ];
@@ -292,6 +292,14 @@ for (const [pasta, padrao, leitor, quantidade] of ESPERADO) {
     r.extrato.conferencias.forEach((c) => assert.ok(c.ok, `conferência falhou: ${c.rotulo}`));
   });
 }
+
+test("Pluxee: layout de dez/2026 (\"Saldo disponível\" no lugar de \"Saldo total\")", { skip: !existsSync(new URL("../modelo-extratos/pluxe/extrato-pluxee-2026-12-04.pdf", import.meta.url).pathname) && "sem o PDF de dez/2026" }, async () => {
+  const r = await lerModelo("pluxe", /12-04\.pdf$/);
+  assert.ok(!r.erro, r.erro);
+  assert.equal(r.leitor.id, "pluxee-pdf");
+  assert.equal(r.extrato.movimentos.length, 8);
+  assert.deepEqual(r.extrato.saldoFinal, { data: "2026-12-04", valor: 1343.8 });
+});
 
 test("extratos imagem (Caixa) são recusados com explicação", opcoesReais, async () => {
   const r = await lerModelo("caixa - conta corrente", /\.pdf$/);

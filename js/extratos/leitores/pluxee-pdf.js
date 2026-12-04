@@ -2,12 +2,15 @@
 //   12 novembro 2026                       ← cabeçalho do dia
 //   Superbig Superm.        -R$ 34,34      ← estabelecimento + valor
 //   Compra no Alimentação • 13:44          ← tipo + hora
-// O PDF não traz totais, só o "Saldo total" na data em que foi gerado.
+// O PDF não traz totais, só o saldo na data em que foi gerado. O rótulo mudou
+// com o app: "Saldo total" (Multibenefícios, até nov/2026) e "Saldo disponível"
+// (carteira Alimentação, a partir de dez/2026).
 import { compactar, novoMovimento, numeroBR, numeroDoMes, isoDe, brParaIso, periodoDe, textoDaLinha, numerarIdsRepetidos } from "../comum.js";
 
 const RE_DIA = /^(\d{1,2})\s+([A-Za-zçÇ]+)\s+(\d{4})$/;
 const RE_VALOR = /^(.+?)\s+([+-]R\$\s*[\d.]*\d,\d{2})$/;
 const RE_DETALHE = /^(.*?)\s*•\s*(\d{2}:\d{2})$/;
+const RE_SALDO = /^Saldo (total|dispon[ií]vel)$/i;
 
 export const leitorPluxeePdf = {
   id: "pluxee-pdf",
@@ -15,7 +18,7 @@ export const leitorPluxeePdf = {
   banco: "PLUXE",
 
   aceita(arquivo) {
-    return arquivo.tipo === "pdf" && /\bPluxee\b/i.test(arquivo.textoPlano) && /Saldo total/i.test(arquivo.textoPlano);
+    return arquivo.tipo === "pdf" && /\bPluxee\b/i.test(arquivo.textoPlano) && /^Saldo (total|dispon[ií]vel)$/im.test(arquivo.textoPlano);
   },
 
   ler(arquivo) {
@@ -30,7 +33,7 @@ export const leitorPluxeePdf = {
 
       const atualizado = texto.match(/Extrato atualizado em (\d{2}\/\d{2}\/\d{4})/i);
       if (atualizado) dataSaldo = brParaIso(atualizado[1]);
-      if (/^Saldo total$/i.test(texto.trim())) {
+      if (RE_SALDO.test(texto.trim())) {
         // o valor do saldo vem numa das próximas linhas ("R$ 385,37")
         const linhaValor = textos.slice(i + 1, i + 4).find((t) => /^R\$\s*[\d.]*\d,\d{2}$/.test(t.trim()));
         if (linhaValor) saldoTotal = numeroBR(linhaValor);
@@ -66,7 +69,7 @@ export const leitorPluxeePdf = {
       movimentos: numerarIdsRepetidos(movimentos),
       saldoFinal: saldoTotal !== null && dataSaldo ? { data: dataSaldo, valor: saldoTotal } : null,
       conferencias: [],
-      avisos: ["O PDF da Pluxee não traz totais; a conferência é feita pelo \"Saldo total\" comparado com o saldo do sistema."]
+      avisos: ["O PDF da Pluxee não traz totais; a conferência é feita pelo saldo do PDF comparado com o saldo do sistema."]
     };
   }
 };
