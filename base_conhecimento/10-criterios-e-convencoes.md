@@ -79,7 +79,7 @@ Referência rápida de **todas as regras de decisão** do sistema. Detalhes nos 
 | Últimos lançamentos (Lançar) / últimas transferências | 10 |
 | Validade do cache | 6 horas |
 | Lote de importação | 400 linhas |
-| Tamanho máximo de arquivo na importação | 10 MB (planilha) e 25 MB por arquivo (extrato PDF/CSV/imagem) |
+| Tamanho máximo de arquivo na importação | 10 MB (planilha); extrato: 100 MB por arquivo PDF/imagem e 25 MB por CSV |
 | Valor máximo de um lançamento (regras do Firestore) | R$ 1.000.000.000 |
 | Listas de Configurações | até 300 itens cada (bancos, classificações, bancos de vale, regras) |
 | Lote de correção de nomes em massa | 450 lançamentos por lote (cada lote é tudo ou nada) |

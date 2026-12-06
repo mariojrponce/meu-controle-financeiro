@@ -25,6 +25,7 @@
 | 11 | [11-limitacoes-e-pontos-de-atencao.md](11-limitacoes-e-pontos-de-atencao.md) | Comportamentos que podem surpreender, limitações e pendências |
 | 12 | [12-configuracoes.md](12-configuracoes.md) | Tela Configurações: sugestões, bancos de vale, regras de equiparação e correção de nomes em massa |
 | 13 | [13-seguranca.md](13-seguranca.md) | O que protege o sistema (regras, CSP, cabeçalhos, dados no navegador) e o que ficou pendente |
+| 14 | [importacao-pdf-e-imagem/](importacao-pdf-e-imagem/README.md) | Aprendizados da leitura de extratos em PDF e imagem (OCR): formatos de cada banco, armadilhas, decisões e como ajustar um leitor |
 | — | [blueprint_de_seguran_a_defensiva_para_ias.md](blueprint_de_seguran_a_defensiva_para_ias.md) | Diretrizes de segurança usadas como referência na revisão (o item 13 diz o que se aplica aqui) |
 
 ## Resumo em 10 linhas

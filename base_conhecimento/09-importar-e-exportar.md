@@ -5,7 +5,7 @@
 Fluxo principal da tela Importar: você sobe os extratos, o sistema lê linha por linha, sugere
 tudo, compara com o que já está lançado e confere o saldo. **Nada é gravado antes da revisão.**
 Tudo roda no navegador (pdf.js em `js/vendor/pdfjs/`, OCR Tesseract em `js/vendor/tesseract/`): sem servidor, sem CDN, sem IA.
-Cada arquivo pode ter até **25 MB**; um arquivo maior aparece na lista com o erro "Arquivo grande demais" e não é lido.
+Cada arquivo pode ter até **100 MB** se for PDF ou imagem (a fatura aberta do Bradesco é um print sem compressão: a de 04/12/2026 tinha 29,4 MB) e até **25 MB** se for CSV; um arquivo maior aparece na lista com o erro "Arquivo grande demais" e não é lido.
 
 ### Formatos lidos
 
@@ -16,9 +16,11 @@ Cada arquivo pode ter até **25 MB**; um arquivo maior aparece na lista com o er
 | Bradesco conta | PDF "Bradesco Celular" | totais de crédito/débito, saldo final e **saldo linha a linha** |
 | Bradesco cartão | PDF da **fatura fechada** | compras − créditos = total da fatura; parcelas futuras = "Total para as próximas faturas" |
 | Bradesco cartão (aberta) | PDF da **fatura aberta** do app (é imagem) ou **print** da tela (PNG/JPG) → **OCR** | saldo anterior + compras − créditos = "Total para" (pega dígito lido errado) |
-| Pluxee | PDF do app | só o "Saldo total" (comparado com o sistema) |
+| Pluxee | PDF do app | só o saldo do PDF ("Saldo total" até nov/2026, "Saldo disponível" desde dez/2026), comparado com o sistema |
 | Santander | PDF "Extrato Consolidado Inteligente" ou **comprovante do PIX** | totais de crédito/débito |
 | Caixa | PDF é imagem → **não lido** (lançar à mão, decisão do usuário) | — |
+
+Como cada formato é lido, armadilhas de PDF/OCR e o que fazer quando o banco muda o arquivo: [importacao-pdf-e-imagem/](importacao-pdf-e-imagem/README.md).
 
 O arquivo é identificado sozinho. Arquivos não suportados (investimentos CDB, habitação, PDF-imagem que não
 seja a fatura aberta, comprovantes de outros bancos) aparecem com a explicação do porquê.

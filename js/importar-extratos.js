@@ -64,7 +64,16 @@ function avisarLeitura(texto) {
   areaArquivos.appendChild(el("p", { classe: "vazio", texto }));
 }
 
-const TAMANHO_MAXIMO_EXTRATO = 25 * 1024 * 1024; // 25 MB por arquivo (PDF ou imagem)
+// Limite por arquivo. PDF e imagem têm limite maior porque a fatura aberta do
+// Bradesco é um print SEM compressão dentro do PDF: a de 04/12/2026 tinha 29,4 MB
+// (2 páginas) e cresce com o número de compras. CSV de banco tem poucos KB.
+const MB = 1024 * 1024;
+const TAMANHO_MAXIMO_CSV = 25 * MB;
+const TAMANHO_MAXIMO_PDF_IMAGEM = 100 * MB;
+
+function tamanhoMaximo(nome) {
+  return /\.csv$/i.test(nome) ? TAMANHO_MAXIMO_CSV : TAMANHO_MAXIMO_PDF_IMAGEM;
+}
 
 async function adicionarArquivos(lista) {
   if (!lista.length) return;
@@ -73,8 +82,9 @@ async function adicionarArquivos(lista) {
     let lido;
     try {
       // O arquivo é lido inteiro na memória do navegador; um arquivo gigante travaria a aba.
-      lido = arquivo.size > TAMANHO_MAXIMO_EXTRATO
-        ? { erro: "Arquivo grande demais (máximo de 25 MB)." }
+      const maximo = tamanhoMaximo(arquivo.name);
+      lido = arquivo.size > maximo
+        ? { erro: `Arquivo grande demais (máximo de ${maximo / MB} MB).` }
         : await lerArquivoExtrato(arquivo, { aoProgredir: avisarLeitura });
     } catch (erro) {
       console.error("Erro ao ler", arquivo.name, erro);

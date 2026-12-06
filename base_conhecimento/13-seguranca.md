@@ -33,7 +33,7 @@ para o que ele herda do padrão do sistema.
 | `Referrer-Policy` | `strict-origin-when-cross-origin` (meta em todas as páginas) |
 | XSS | **Nenhum `innerHTML`** no código. Tudo é montado com `textContent` e os auxiliares de `js/ui.js`: `mostrarMensagem`, `mostrarLinhaMensagem`, `montarCabecalho`, `criarElemento` |
 | Bibliotecas | SheetJS 0.20.3, pdf.js e Tesseract servidos de `js/vendor/` com versão fixa. Chart.js do cdnjs com verificação de integridade (SRI). Firebase SDK 10.12.2 do `gstatic.com` |
-| Importação | Arquivos lidos só no navegador, nunca enviados. Limite de 10 MB (planilha) e 25 MB (extrato) |
+| Importação | Arquivos lidos só no navegador, nunca enviados. Limite de 10 MB (planilha), 100 MB (extrato PDF/imagem) e 25 MB (extrato CSV) |
 | Logout | Apaga do `localStorage` tudo que termina em `_<uid>`: cache dos lançamentos, cache das configurações, filtros e preferências |
 
 ## 13.3 Regras para quem altera o código
